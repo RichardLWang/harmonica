@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>C Harmonica</title>
+  <style>
+    body {
+      background: #0f172a;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 30px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(10, 80px);
+      gap: 10px;
+      justify-content: center;
+      margin-top: 30px;
+    }
+    .cell {
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.5);
+      font-size: 12px;
+    }
+    .active {
+      background: #22c55e;
+    }
+    .key {
+      font-size: 18px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🎶 C Harmonica</h1>
+<p>
+  Top-row numbers (1–0) = Blow notes<br>
+  Q W E R T Y U I O P = Draw notes
+</p>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const layout = [
+  { hole: 1, blow: 261.63, draw: 293.66 }, // C D
+  { hole: 2, blow: 329.63, draw: 392.00 }, // E G
+  { hole: 3, blow: 392.00, draw: 493.88 }, // G B
+  { hole: 4, blow: 523.25, draw: 587.33 }, // C D
+  { hole: 5, blow: 659.25, draw: 698.46 }, // E F
+  { hole: 6, blow: 783.99, draw: 880.00 }, // G A
+  { hole: 7, blow: 1046.5, draw: 987.77 }, // C B
+  { hole: 8, blow: 1318.5, draw: 1174.7 }, // E D
+  { hole: 9, blow: 1568.0, draw: 1396.9 }, // G F
+  { hole: 10, blow: 2093.0, draw: 1760.0 } // C A
+];
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const activeNotes = {};
+
+const grid = document.getElementById("grid");
+
+layout.forEach((h, i) => {
+  const div = document.createElement("div");
+  div.className = "cell";
+  div.id = "hole-" + i;
+
+  div.innerHTML = `
+    <div><b>Hole ${h.hole}</b></div>
+    <div class="key">${i + 1}</div>
+    <div id="mode-${i}"></div>
+  `;
+
+  grid.appendChild(div);
+});
+
+function startNote(id, freq, index, label) {
+  if (activeNotes[id]) return;
+
+  document.getElementById("mode-" + index).innerText = label;
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = "sawtooth";
+  osc.frequency.value = freq;
+
+  gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.6, audioCtx.currentTime + 0.05);
+
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.frequency.value = 5;
+  lfoGain.gain.value = 4;
+
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc.frequency);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  lfo.start();
+
+  activeNotes[id] = { osc, gain, lfo, index };
+
+  document.getElementById("hole-" + index).classList.add("active");
+}
+
+function stopNote(id) {
+  const note = activeNotes[id];
+  if (!note) return;
+
+  const now = audioCtx.currentTime;
+
+  note.gain.gain.cancelScheduledValues(now);
+  note.gain.gain.setValueAtTime(note.gain.gain.value, now);
+  note.gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+  note.osc.stop(now + 0.2);
+  note.lfo.stop(now + 0.2);
+
+  document.getElementById("hole-" + note.index).classList.remove("active");
+  document.getElementById("mode-" + note.index).innerText = "";
+
+  delete activeNotes[id];
+}
+
+// Map key codes to hole indices (0-based)
+const drawCodes = ['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'];
+const blowCodes  = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0"];
+
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+
+  const drawIdx = drawCodes.indexOf(e.code);
+  if (drawIdx !== -1) {
+    startNote("draw-" + drawIdx, layout[drawIdx].draw, drawIdx, "Draw");
+    return;
+  }
+
+  const blowIdx = blowCodes.indexOf(e.code);
+  if (blowIdx !== -1) {
+    startNote("blow-" + blowIdx, layout[blowIdx].blow, blowIdx, "Blow");
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  const drawIdx = drawCodes.indexOf(e.code);
+  if (drawIdx !== -1) {
+    stopNote("draw-" + drawIdx);
+    return;
+  }
+
+  const blowIdx = blowCodes.indexOf(e.code);
+  if (blowIdx !== -1) {
+    stopNote("blow-" + blowIdx);
+  }
+});
+</script>
+
+</body>
+</html>
