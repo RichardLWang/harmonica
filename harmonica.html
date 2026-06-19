@@ -42,6 +42,12 @@
   Q W E R T Y U I O P = Draw notes
 </p>
 
+<div style="margin: 16px 0;">
+  🔈 <input type="range" id="vol-slider" min="0" max="100" value="80"
+    style="width:220px; accent-color:#22c55e; cursor:pointer;">
+  <span id="vol-display" style="color:#22c55e; margin-left:8px;">80%</span>
+</div>
+
 <div class="grid" id="grid"></div>
 
 <script>
@@ -60,6 +66,14 @@ const layout = [
 
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 const activeNotes = {};
+
+let volume = 0.8;
+const slider = document.getElementById('vol-slider');
+const volDisp = document.getElementById('vol-display');
+slider.addEventListener('input', () => {
+  volume = slider.value / 100;
+  volDisp.textContent = slider.value + '%';
+});
 
 const grid = document.getElementById("grid");
 
@@ -89,7 +103,7 @@ function startNote(id, freq, index, label) {
   osc.frequency.value = freq;
 
   gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.6, audioCtx.currentTime + 0.05);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume * 0.6), audioCtx.currentTime + 0.05);
 
   const lfo = audioCtx.createOscillator();
   const lfoGain = audioCtx.createGain();
